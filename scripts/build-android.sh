@@ -2,7 +2,7 @@
 # Builds the Go core as an Android AAR and the release APKs.
 # Usage: scripts/build-android.sh [version]   (default: version in app/pubspec.yaml)
 set -euo pipefail
-. /etc/profile.d/mxpyrd-mobile.sh 2>/dev/null || true
+. /etc/profile.d/mxpyrd-mobile.sh 2>/dev/null || . /etc/profile.d/lanrd-mobile.sh 2>/dev/null || true  # workspace image still writes lanrd-mobile.sh
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 mkdir -p app/android/app/libs dist
