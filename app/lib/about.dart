@@ -11,7 +11,7 @@ class AboutPage extends StatelessWidget {
   static const author = '墨雪飘影';
   static const links = [
     ('官网', 'https://rd.mxpy.cn'),
-    ('GitHub 地址', 'https://github.com/mxpyrd/mxpyrd_windows'),
+    ('GitHub 地址', 'https://github.com/mxpyrd/mxpyrd_android'),
     ('漏洞报告', 'https://v.mxpy.cn'),
   ];
   static const notices = '''本程序使用了以下开源组件，感谢它们的作者和社区：
