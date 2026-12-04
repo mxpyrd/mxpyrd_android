@@ -111,6 +111,9 @@ type HostOptions struct {
 	// disconnects ([host] lock_on_disconnect).
 	LockScreen       LockScreenFunc
 	LockOnDisconnect bool
+
+	// Mobile marks a phone host (FeatureMobile).
+	Mobile bool
 }
 
 // Host accepts one viewer at a time over TCP, authenticates it and streams

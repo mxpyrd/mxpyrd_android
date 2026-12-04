@@ -1,6 +1,11 @@
 package cn.mxpy.rd
 
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -29,11 +34,27 @@ class MainActivity : FlutterActivity() {
     private var session: Session? = null
     private var producer: TextureRegistry.SurfaceProducer? = null
     private var decoder: VideoDecoder? = null
+    private var hostOpts: HashMap<String, Any?>? = null
+
+    companion object {
+        private const val REQ_CAPTURE = 7302
+        private const val REQ_NOTIFY = 7303
+    }
+
+    // The version the user sees (关于, log) is the app's own versionName from
+    // pubspec.yaml / --build-name; the Go core's constant was never bumped.
+    private fun appVersion(): String = try {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: Mxpyrdcore.Version
+    } catch (e: Exception) { Mxpyrdcore.Version }
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        CrashLog.install(applicationContext)
         EventChannel(engine.dartExecutor.binaryMessenger, "mxpyrd/events").setStreamHandler(object : EventChannel.StreamHandler {
-            override fun onListen(arguments: Any?, sink: EventChannel.EventSink) { events = sink }
+            override fun onListen(arguments: Any?, sink: EventChannel.EventSink) {
+                events = sink
+                HostShareService.emit = { t, d -> emit(t, d) }
+            }
             override fun onCancel(arguments: Any?) { events = null }
         })
         MethodChannel(engine.dartExecutor.binaryMessenger, "mxpyrd/core").setMethodCallHandler { call, result ->
@@ -41,7 +62,8 @@ class MainActivity : FlutterActivity() {
             fun i(k: String) = (call.argument<Number>(k) ?: 0).toLong()
             try {
                 when (call.method) {
-                    "version" -> result.success(Mxpyrdcore.Version)
+                    "version" -> result.success(appVersion())
+                    "lastCrash" -> result.success(CrashLog.take(applicationContext))
                     "deviceName" -> result.success(deviceName())
                     "isCellular" -> result.success(isCellular())
                     "peerKind" -> result.success(try { Mxpyrdcore.parsePeerKind(call.argument<String>("peer") ?: "") } catch (e: Exception) { "" })
@@ -77,6 +99,27 @@ class MainActivity : FlutterActivity() {
                     "quality" -> { s?.setQuality(i("q")); result.success(null) }
                     "monitor" -> { s?.selectMonitor(i("i")); result.success(null) }
                     "requestKey" -> { decoder?.reset(); s?.requestKey(); result.success(null) }
+                    // v0.4.0: share this phone's screen (HostShareService / InputService)
+                    "hostStart" -> { hostStart(HashMap(call.arguments as Map<String, Any?>)); result.success(null) }
+                    "hostStop" -> {
+                        if (HostShareService.instance != null) startService(Intent(this, HostShareService::class.java).setAction(HostShareService.ACTION_STOP))
+                        result.success(null)
+                    }
+                    "hostState" -> {
+                        val h = HostShareService.instance
+                        val st = if (h == null) mapOf("state" to 0, "message" to "未共享") else HostShareService.lastState
+                        result.success(HashMap(st).apply {
+                            put("id", if (h != null) HostShareService.lastId else "")
+                            put("lan", h?.lanAddr() ?: "")
+                            put("client", if (h != null) HostShareService.lastClient else "")
+                        })
+                    }
+                    "hostAllowControl" -> { HostShareService.instance?.setAllowControl(call.argument<Boolean>("on") == true); result.success(null) }
+                    "hostKick" -> { HostShareService.instance?.kick(); result.success(null) }
+                    "a11yEnabled" -> result.success(InputService.instance != null)
+                    "openA11y" -> { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); result.success(null) }
+                    "newDeviceKey" -> result.success(Mxpyrdcore.newDeviceKey())
+                    "newHostPassword" -> result.success(Mxpyrdcore.newHostPassword())
                     else -> result.notImplemented()
                 }
             } catch (e: Exception) {
@@ -141,7 +184,46 @@ class MainActivity : FlutterActivity() {
         producer = null
     }
 
+    private fun hostStart(opts: HashMap<String, Any?>) {
+        hostOpts = opts
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFY)
+            return // continues in onRequestPermissionsResult
+        }
+        askCapture()
+    }
+
+    private fun askCapture() {
+        val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        @Suppress("DEPRECATION")
+        startActivityForResult(mpm.createScreenCaptureIntent(), REQ_CAPTURE)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_NOTIFY && hostOpts != null) askCapture()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_CAPTURE) return
+        val opts = hostOpts ?: return
+        hostOpts = null
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            emit("host", mapOf("state" to 0, "message" to "没有允许录屏，未开始共享"))
+            return
+        }
+        val i = Intent(this, HostShareService::class.java)
+            .setAction(HostShareService.ACTION_START)
+            .putExtra(HostShareService.EXTRA_RESULT, resultCode)
+            .putExtra(HostShareService.EXTRA_DATA, data)
+            .putExtra(HostShareService.EXTRA_OPTS, opts)
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+    }
+
     override fun onDestroy() {
+        if (HostShareService.emit != null) HostShareService.emit = null
         closeSession()
         super.onDestroy()
     }

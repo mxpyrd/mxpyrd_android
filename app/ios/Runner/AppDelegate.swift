@@ -35,7 +35,7 @@ import UIKit
     func i(_ k: String) -> Int { (a[k] as? NSNumber)?.intValue ?? 0 }
     let s = session
     switch call.method {
-    case "version": result(MxpyrdcoreVersion)
+    case "version": result(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? MxpyrdcoreVersion)
     case "deviceName": result(UIDevice.current.name)
     case "isCellular": result(cellular)
     case "peerKind":

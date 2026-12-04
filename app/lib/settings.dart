@@ -216,6 +216,8 @@ class _SettingsPageState extends State<SettingsPage> {
   );
 
   bool saving = false;
+  bool showToken = false;
+  bool showKey = false;
 
   @override
   void dispose() {
@@ -282,15 +284,31 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                   TextField(
                     controller: token,
-                    decoration: const InputDecoration(labelText: '令牌（token）'),
-                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: '令牌（token）',
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          showToken ? Icons.visibility_off : Icons.visibility,
+                        ),
+                        tooltip: showToken ? '隐藏' : '显示',
+                        onPressed: () => setState(() => showToken = !showToken),
+                      ),
+                    ),
+                    obscureText: !showToken,
                   ),
                   TextField(
                     controller: serverKey,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: '服务器密钥（服务器设了准入密钥时填）',
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          showKey ? Icons.visibility_off : Icons.visibility,
+                        ),
+                        tooltip: showKey ? '隐藏' : '显示',
+                        onPressed: () => setState(() => showKey = !showKey),
+                      ),
                     ),
-                    obscureText: true,
+                    obscureText: !showKey,
                   ),
                   TextField(
                     controller: stun,

@@ -6,6 +6,7 @@ import 'core.dart';
 import 'log.dart';
 import 'remote.dart';
 import 'settings.dart';
+import 'share.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -167,6 +168,18 @@ class _HomePageState extends State<HomePage> {
               padding: EdgeInsets.all(12),
               child: Text('连接'),
             ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.phone_android),
+            label: const Text('让电脑控制本机'),
+            onPressed: () async {
+              final s = await Settings.load();
+              if (!context.mounted) return;
+              await Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => SharePage(settings: s)),
+              );
+            },
           ),
           if (settings != null && settings!.server.isEmpty)
             const Padding(

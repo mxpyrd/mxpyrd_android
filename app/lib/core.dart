@@ -17,7 +17,7 @@ class CoreState {
 /// One event from the native side.
 class CoreEvent {
   CoreEvent(this.type, this.data);
-  final String type; // state, screen, format, cursor, clipboard, log
+  final String type; // state, screen, format, cursor, clipboard, log, host, hostId, hostClient
   final Map data;
 }
 
@@ -29,6 +29,15 @@ class Core {
   Stream<CoreEvent> get events => _events ??= _e.receiveBroadcastStream().map(
     (e) => CoreEvent((e as Map)['type'] as String, e),
   );
+
+  /// Crash report left by the previous run (and cleared), or ''.
+  Future<String> lastCrash() async {
+    try {
+      return (await _m.invokeMethod<String>('lastCrash')) ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
 
   Future<String> version() async =>
       (await _m.invokeMethod<String>('version')) ?? '';
@@ -84,6 +93,23 @@ class Core {
   void quality(int level) => _m.invokeMethod('quality', {'q': level});
   void monitor(int index) => _m.invokeMethod('monitor', {'i': index});
   void requestKey() => _m.invokeMethod('requestKey');
+
+  // --- v0.4.0: share this phone's screen ---------------------------------
+  Future<void> hostStart(Map<String, Object?> options) =>
+      _m.invokeMethod('hostStart', options);
+  Future<void> hostStop() => _m.invokeMethod('hostStop');
+  Future<Map> hostState() async =>
+      (await _m.invokeMethod<Map>('hostState')) ?? {};
+  void hostAllowControl(bool on) =>
+      _m.invokeMethod('hostAllowControl', {'on': on});
+  void hostKick() => _m.invokeMethod('hostKick');
+  Future<bool> a11yEnabled() async =>
+      (await _m.invokeMethod<bool>('a11yEnabled')) ?? false;
+  Future<void> openA11y() => _m.invokeMethod('openA11y');
+  Future<String> newDeviceKey() async =>
+      (await _m.invokeMethod<String>('newDeviceKey')) ?? '';
+  Future<String> newHostPassword() async =>
+      (await _m.invokeMethod<String>('newHostPassword')) ?? '';
 }
 
 /// Windows virtual-key codes used by the special-key bar.

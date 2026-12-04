@@ -25,7 +25,7 @@ import (
 )
 
 // Version of the mobile core.
-const Version = "0.1.0"
+const Version = "0.4.0"
 
 // DefaultLANPort is the desktop host's default listen port.
 const DefaultLANPort = "9527"

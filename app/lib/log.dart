@@ -18,7 +18,8 @@ class Log {
   final List<String> lines = [];
   final _changes = StreamController<void>.broadcast();
   Stream<void> get changes => _changes.stream;
-  IOSink? _file;
+  // Written synchronously so the last lines survive a crash (v0.4.0).
+  RandomAccessFile? _file;
   String path = '';
   StreamSubscription<CoreEvent>? _sub;
 
@@ -38,7 +39,7 @@ class Log {
       final name =
           'mxpy_rd_mobile_${now.year}${_two(now.month)}${_two(now.day)}_${_two(now.hour)}${_two(now.minute)}${_two(now.second)}.log';
       path = '${dir.path}/$name';
-      _file = File(path).openWrite(mode: FileMode.append);
+      _file = File(path).openSync(mode: FileMode.append);
       final old =
           dir
               .listSync()
@@ -58,12 +59,22 @@ class Log {
     add(
       '程序启动：墨雪飘影远程手机端 v${await Core.instance.version()}（${Platform.operatingSystem} ${Platform.operatingSystemVersion}）',
     );
+    // A crash report the previous run left behind (v0.4.0).
+    final crash = await Core.instance.lastCrash();
+    if (crash.isNotEmpty) {
+      add('上次运行崩溃了，崩溃信息如下：');
+      for (final line in crash.split('\n').take(200)) {
+        add('  $line');
+      }
+    }
   }
 
   void add(String msg) {
     if (msg.isEmpty) return;
     final now = DateTime.now();
-    _file?.writeln('${_date(now)} ${_time(now)}  $msg');
+    try {
+      _file?.writeStringSync('${_date(now)} ${_time(now)}  $msg\n');
+    } catch (_) {}
     lines.add('${_time(now)}  $msg');
     if (lines.length > 3000) lines.removeRange(0, 1000);
     _changes.add(null);
@@ -71,13 +82,13 @@ class Log {
 
   Future<void> flush() async {
     try {
-      await _file?.flush();
+      _file?.flushSync();
     } catch (_) {}
   }
 
   void dispose() {
     _sub?.cancel();
-    _file?.close();
+    _file?.closeSync();
   }
 }
 

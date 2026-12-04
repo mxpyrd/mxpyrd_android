@@ -24,6 +24,10 @@ const (
 	// FeatureLock: the host can lock its screen and this viewer may ask
 	// (it controls the host).
 	FeatureLock byte = 1 << 0
+	// FeatureMobile (v1.30 / phone v0.4.0): the host is a phone; the viewer
+	// shows back / home / recents buttons (sent as Esc / Home / Win keys).
+	// Older viewers ignore the bit.
+	FeatureMobile byte = 1 << 1
 )
 
 // LockScreenFunc locks the host's session. It returns how it was done (for
@@ -41,12 +45,15 @@ func (h *Host) hostFeatures(hs *hostSession) byte {
 	if h.opts.LockScreen != nil && h.canControl(hs) {
 		f |= FeatureLock
 	}
+	if h.opts.Mobile {
+		f |= FeatureMobile
+	}
 	return f
 }
 
 // sendFeatures tells the viewer the current feature flags when they changed.
 func (h *Host) sendFeatures(hs *hostSession) {
-	if h.opts.LockScreen == nil {
+	if h.opts.LockScreen == nil && !h.opts.Mobile {
 		return
 	}
 	f := h.hostFeatures(hs)
